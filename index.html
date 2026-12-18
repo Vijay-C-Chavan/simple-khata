@@ -1,0 +1,439 @@
+<!-- ... existing code ... -->
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Google Identity Services (OAuth 2.0 for Google Drive Auto-Sync) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script>
+    // Safe fallback if Tailwind config or inline script runs before DOM ready
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: {
+                50: '#eef2ff',
+                100: '#e0e7ff',
+                600: '#4f46e5',
+                700: '#4338ca',
+                800: '#3730a3'
+              }
+            }
+          }
+        }
+      };
+    }
+  </script>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: GOOGLE DRIVE AUTO-SYNC (OAuth 2.0 + Drive v3)  -->
+  <!-- ===================================================== -->
+  <div id="driveModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-slide-up">
+      <div class="px-5 py-4 bg-brand-800 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold">Google Drive Auto-Sync</h2>
+          <p class="text-xs text-indigo-200">Private backup to your own Google Drive</p>
+        </div>
+        <button onclick="closeDriveModal()" class="p-2 rounded-full bg-white/15 hover:bg-white/25 transition" aria-label="Close Drive Sync modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto text-sm text-slate-700">
+        <!-- Connection Status Card -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sync Status</p>
+            <p id="driveModalStatus" class="text-sm font-extrabold text-slate-900 mt-0.5">Not Connected</p>
+            <p id="driveLastSyncedText" class="text-[11px] text-slate-500 mt-0.5">Last synced: Never</p>
+          </div>
+          <span id="driveModalBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700 shrink-0">Drive Off</span>
+        </div>
+
+        <!-- Client ID Input -->
+        <div class="space-y-1.5">
+          <label for="driveClientIdInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Google OAuth Client ID</label>
+          <div class="flex gap-2">
+            <input type="text" id="driveClientIdInput" placeholder="123456-abc.apps.googleusercontent.com" class="flex-1 px-3 py-2.5 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white" />
+            <button type="button" onclick="saveDriveClientId()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0">Save</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Saved only in your browser. Uses <code class="bg-slate-100 px-1 rounded text-[10px]">drive.file</code> scope (only accesses <strong>simple_khata_backup.json</strong>).</p>
+        </div>
+
+        <!-- Collapsible Step-by-Step Setup Guide -->
+        <details class="bg-indigo-50/70 rounded-xl border border-indigo-100 overflow-hidden">
+          <summary class="px-3.5 py-2.5 text-xs font-bold text-indigo-950 cursor-pointer select-none flex items-center justify-between">
+            <span>How to get a free Client ID (one-time setup)</span>
+            <span class="text-indigo-600 text-[10px]">▼</span>
+          </summary>
+          <ol class="px-4 pb-3.5 pt-1 text-xs text-indigo-900 space-y-1.5 list-decimal list-inside leading-relaxed">
+            <li>Open <strong>console.cloud.google.com</strong> and create a project.</li>
+            <li>Go to <strong>APIs &amp; Services &rarr; Library</strong>, search and enable <strong>Google Drive API</strong>.</li>
+            <li>Go to <strong>OAuth consent screen</strong>, choose <strong>External</strong>, fill app name (Simple Khata) &amp; your email.</li>
+            <li>Go to <strong>Credentials &rarr; Create Credentials &rarr; OAuth client ID</strong>.</li>
+            <li>Select <strong>Web application</strong> and add your site URL under <strong>Authorized JavaScript origins</strong>:
+              <div class="mt-1 p-1.5 bg-white rounded border border-indigo-200 font-mono text-[10px] break-all" id="driveOriginHint"></div>
+            </li>
+            <li>Copy the generated <strong>Client ID</strong>, paste it above, and tap <strong>Save</strong>.</li>
+          </ol>
+        </details>
+
+        <!-- Error / Demo Fallback Message -->
+        <div id="driveMessageBox" class="hidden p-3 rounded-xl text-xs font-semibold border"></div>
+
+        <!-- Connect / Disconnect Buttons -->
+        <div class="flex gap-2">
+          <button type="button" id="driveConnectBtn" onclick="connectGoogleDrive()" class="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition active:scale-[0.98]">
+            Connect Google Drive
+          </button>
+          <button type="button" id="driveDisconnectBtn" onclick="disconnectGoogleDrive()" class="hidden flex-1 py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition">
+            Disconnect
+          </button>
+        </div>
+
+        <!-- Auto-Sync Toggle -->
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <div>
+            <p class="text-sm font-bold text-slate-900">Auto-Sync on every change</p>
+            <p class="text-[11px] text-slate-500">Automatically saves 2 seconds after any edit.</p>
+          </div>
+          <input type="checkbox" id="driveAutoSyncToggle" onchange="toggleDriveAutoSync(this.checked)" class="w-5 h-5 accent-brand-600 rounded" />
+        </label>
+
+        <!-- Manual Sync & Restore Actions -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="driveSyncNowBtn" onclick="syncToGoogleDrive(true)" class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition active:scale-95">
+            Sync Now (Save)
+          </button>
+          <button type="button" id="driveRestoreBtn" onclick="restoreFromGoogleDrive()" class="py-3 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition active:scale-95">
+            Restore from Drive
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+<!-- ... existing code ... -->
+    let selectedAccountMode = 'custom_cycle';
+    let activeDayLogDate = null;
+
+    // =====================================================
+    // GOOGLE DRIVE AUTO-SYNC STATE (OAuth 2.0 + Drive v3)
+    // =====================================================
+    const DRIVE_CLIENT_ID_KEY = 'simple_khata_drive_client_id';
+    const DRIVE_AUTO_SYNC_KEY = 'simple_khata_drive_auto_sync';
+    const DRIVE_LAST_SYNC_KEY = 'simple_khata_drive_last_sync';
+    const DRIVE_BACKUP_FILENAME = 'simple_khata_backup.json';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+    let driveTokenClient = null;
+    let driveAccessToken = null;
+    let driveFileId = null;
+    let driveAutoSyncEnabled = localStorage.getItem(DRIVE_AUTO_SYNC_KEY) === 'true';
+    let driveSyncTimer = null;
+    let driveState = 'off'; // 'off' | 'connected' | 'syncing' | 'synced' | 'error'
+
+    // =====================================================
+    // HELPERS
+<!-- ... existing code ... -->
+      bindEvents();
+      initDriveUI();
+      render();
+    }
+
+    function persist() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch { showToast('Storage almost full — export a JSON backup!'); }
+      scheduleDriveAutoSync();
+    }
+<!-- ... existing code ... -->
+      document.getElementById('accountForm').addEventListener('submit', handleAccountSubmit);
+      document.getElementById('entryForm').addEventListener('submit', handleEntrySubmit);
+      document.getElementById('importFileInput').addEventListener('change', handleFileImport);
+
+      ['accountModal', 'entryModal', 'dayLogModal', 'backupModal', 'driveModal', 'confirmModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', e => {
+          if (e.target.id === id) e.target.classList.add('hidden');
+        });
+      });
+    }
+<!-- ... existing code ... -->
+    function openBackupModal() { document.getElementById('backupModal').classList.remove('hidden'); }
+    function closeBackupModal() { document.getElementById('backupModal').classList.add('hidden'); }
+
+    // =====================================================
+    // GOOGLE DRIVE AUTO-SYNC IMPLEMENTATION
+    // =====================================================
+    function initDriveUI() {
+      const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || '';
+      const clientInput = document.getElementById('driveClientIdInput');
+      if (clientInput) clientInput.value = savedClientId;
+
+      const toggle = document.getElementById('driveAutoSyncToggle');
+      if (toggle) toggle.checked = driveAutoSyncEnabled;
+
+      const originHint = document.getElementById('driveOriginHint');
+      if (originHint) {
+        const origin = window.location.origin;
+        originHint.textContent = (origin && origin !== 'null') ? origin : 'https://your-site-url.com (host via HTTPS; file:// is not supported by Google OAuth)';
+      }
+      updateDriveStatusUI('off');
+    }
+
+    function openDriveModal() {
+      initDriveUI();
+      const lastSync = localStorage.getItem(DRIVE_LAST_SYNC_KEY);
+      document.getElementById('driveLastSyncedText').textContent = lastSync
+        ? `Last synced: ${new Date(lastSync).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+        : 'Last synced: Never';
+      updateDriveStatusUI(driveState);
+      document.getElementById('driveModal').classList.remove('hidden');
+    }
+
+    function closeDriveModal() {
+      document.getElementById('driveModal').classList.add('hidden');
+    }
+
+    function showDriveMessage(msg, type = 'info') {
+      const box = document.getElementById('driveMessageBox');
+      if (!box) return;
+      if (!msg) { box.classList.add('hidden'); return; }
+      const styles = {
+        info: 'bg-sky-50 text-sky-900 border-sky-200',
+        success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+        error: 'bg-rose-50 text-rose-900 border-rose-200',
+        warn: 'bg-amber-50 text-amber-900 border-amber-200'
+      };
+      box.className = `p-3 rounded-xl text-xs font-semibold border ${styles[type] || styles.info}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function updateDriveStatusUI(newState) {
+      driveState = newState;
+      const dot = document.getElementById('driveStatusDot');
+      const text = document.getElementById('driveStatusText');
+      const modalStatus = document.getElementById('driveModalStatus');
+      const modalBadge = document.getElementById('driveModalBadge');
+      const connectBtn = document.getElementById('driveConnectBtn');
+      const disconnectBtn = document.getElementById('driveDisconnectBtn');
+      const syncBtn = document.getElementById('driveSyncNowBtn');
+      const restoreBtn = document.getElementById('driveRestoreBtn');
+
+      const map = {
+        off:       { dot: 'bg-slate-300',   label: 'Drive Off',  modal: 'Not Connected', badge: 'bg-slate-200 text-slate-700' },
+        connected: { dot: 'bg-emerald-400', label: 'Connected',  modal: 'Connected to Drive', badge: 'bg-emerald-100 text-emerald-800' },
+        syncing:   { dot: 'bg-amber-400 animate-pulse', label: 'Syncing...', modal: 'Syncing...', badge: 'bg-amber-100 text-amber-800' },
+        synced:    { dot: 'bg-emerald-400', label: 'Synced',     modal: 'All changes synced', badge: 'bg-emerald-100 text-emerald-800' },
+        error:     { dot: 'bg-rose-400',    label: 'Sync Error', modal: 'Sync Error',    badge: 'bg-rose-100 text-rose-800' }
+      };
+      const cfg = map[newState] || map.off;
+      if (dot) dot.className = `w-2 h-2 rounded-full shrink-0 ${cfg.dot}`;
+      if (text) text.textContent = cfg.label;
+      if (modalStatus) modalStatus.textContent = cfg.modal;
+      if (modalBadge) { modalBadge.textContent = cfg.label; modalBadge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${cfg.badge}`; }
+
+      const isConnected = !!driveAccessToken;
+      if (connectBtn) connectBtn.classList.toggle('hidden', isConnected);
+      if (disconnectBtn) disconnectBtn.classList.toggle('hidden', !isConnected);
+      if (syncBtn) syncBtn.disabled = !isConnected;
+      if (restoreBtn) restoreBtn.disabled = !isConnected;
+    }
+
+    function saveDriveClientId() {
+      const val = document.getElementById('driveClientIdInput').value.trim();
+      localStorage.setItem(DRIVE_CLIENT_ID_KEY, val);
+      driveTokenClient = null;
+      if (val) showDriveMessage('Client ID saved. Tap "Connect Google Drive" to sign in.', 'success');
+      else showDriveMessage('Client ID cleared. Using local-only mode.', 'info');
+    }
+
+    function toggleDriveAutoSync(enabled) {
+      driveAutoSyncEnabled = !!enabled;
+      localStorage.setItem(DRIVE_AUTO_SYNC_KEY, String(driveAutoSyncEnabled));
+      showToast(driveAutoSyncEnabled ? 'Auto-Sync enabled' : 'Auto-Sync paused');
+    }
+
+    function connectGoogleDrive() {
+      const clientId = (localStorage.getItem(DRIVE_CLIENT_ID_KEY) || document.getElementById('driveClientIdInput').value.trim());
+      if (!clientId) {
+        showDriveMessage('Demo / Local Mode: No Google OAuth Client ID configured yet. Paste your free Client ID above (see setup guide) to enable live Drive Sync. Your data continues to save safely in this browser.', 'warn');
+        return;
+      }
+      localStorage.setItem(DRIVE_CLIENT_ID_KEY, clientId);
+
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        showDriveMessage('Google Identity Services script is still loading or blocked offline. Please check your internet connection and try again.', 'error');
+        return;
+      }
+
+      try {
+        driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp && resp.error) {
+              updateDriveStatusUI('error');
+              showDriveMessage(`Sign-in cancelled or failed: ${resp.error}`, 'error');
+              return;
+            }
+            driveAccessToken = resp.access_token;
+            updateDriveStatusUI('connected');
+            showDriveMessage('Google Drive connected! Your backups stay strictly private in simple_khata_backup.json.', 'success');
+            showToast('Google Drive connected!');
+          }
+        });
+        driveTokenClient.requestAccessToken({ prompt: 'consent' });
+      } catch (err) {
+        updateDriveStatusUI('error');
+        showDriveMessage(`Could not initialize Google Sign-In: ${err.message || err}`, 'error');
+      }
+    }
+
+    function disconnectGoogleDrive() {
+      try {
+        if (driveAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
+          window.google.accounts.oauth2.revoke(driveAccessToken, () => {});
+        }
+      } catch {}
+      driveAccessToken = null;
+      driveFileId = null;
+      clearTimeout(driveSyncTimer);
+      updateDriveStatusUI('off');
+      showDriveMessage('Disconnected from Google Drive. Your local data is still safe on this device.', 'info');
+      showToast('Drive disconnected');
+    }
+
+    function scheduleDriveAutoSync() {
+      if (!driveAutoSyncEnabled || !driveAccessToken) return;
+      clearTimeout(driveSyncTimer);
+      updateDriveStatusUI('syncing');
+      driveSyncTimer = setTimeout(() => {
+        syncToGoogleDrive(false);
+      }, 2000);
+    }
+
+    async function findDriveBackupFile() {
+      if (driveFileId) return driveFileId;
+      const q = encodeURIComponent(`name = '${DRIVE_BACKUP_FILENAME}' and trashed = false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+        headers: { Authorization: `Bearer ${driveAccessToken}` }
+      });
+      if (!res.ok) throw new Error(`Drive search failed (${res.status})`);
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        driveFileId = data.files[0].id;
+        return driveFileId;
+      }
+      return null;
+    }
+
+    async function syncToGoogleDrive(isManual = false) {
+      if (!driveAccessToken) {
+        if (isManual) showDriveMessage('Please connect Google Drive first.', 'warn');
+        return;
+      }
+      updateDriveStatusUI('syncing');
+      try {
+        const payload = JSON.stringify({
+          app: 'Simple Khata',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          ...state
+        }, null, 2);
+
+        const existingId = await findDriveBackupFile();
+        const metadata = { name: DRIVE_BACKUP_FILENAME, mimeType: 'application/json' };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+
+        const url = existingId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const method = existingId ? 'PATCH' : 'POST';
+
+        const res = await fetch(url, {
+          method,
+          headers: { Authorization: `Bearer ${driveAccessToken}` },
+          body: form
+        });
+        if (!res.ok) {
+          if (res.status === 401) {
+            driveAccessToken = null;
+            updateDriveStatusUI('off');
+            throw new Error('Session expired. Please tap Connect Google Drive again.');
+          }
+          throw new Error(`Upload failed (${res.status})`);
+        }
+        const saved = await res.json();
+        driveFileId = saved.id || existingId;
+        const nowIso = new Date().toISOString();
+        localStorage.setItem(DRIVE_LAST_SYNC_KEY, nowIso);
+        const lastEl = document.getElementById('driveLastSyncedText');
+        if (lastEl) lastEl.textContent = `Last synced: ${new Date(nowIso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+        updateDriveStatusUI('synced');
+        if (isManual) {
+          showDriveMessage('Backup saved to Google Drive (simple_khata_backup.json).', 'success');
+          showToast('Synced to Google Drive!');
+        }
+      } catch (err) {
+        updateDriveStatusUI('error');
+        if (isManual) showDriveMessage(err.message || 'Drive sync failed.', 'error');
+        else showToast('Drive auto-sync failed — open Drive Sync to reconnect');
+      }
+    }
+
+    async function restoreFromGoogleDrive() {
+      if (!driveAccessToken) {
+        showDriveMessage('Please connect Google Drive first.', 'warn');
+        return;
+      }
+      updateDriveStatusUI('syncing');
+      try {
+        const existingId = await findDriveBackupFile();
+        if (!existingId) {
+          updateDriveStatusUI('connected');
+          showDriveMessage('No simple_khata_backup.json found in your Google Drive yet. Tap "Sync Now (Save)" to create your first backup.', 'warn');
+          return;
+        }
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existingId}?alt=media`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        if (!res.ok) throw new Error(`Download failed (${res.status})`);
+        const p = await res.json();
+        if (!Array.isArray(p.accounts) || !Array.isArray(p.transactions)) {
+          throw new Error('Backup file format is invalid.');
+        }
+        state = {
+          accounts: p.accounts,
+          transactions: p.transactions,
+          dailyLogs: p.dailyLogs || {},
+          leaveLogs: p.leaveLogs || {},
+          pieceLogs: p.pieceLogs || {},
+          udharLogs: p.udharLogs || {}
+        };
+        currentAccountId = null;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateDriveStatusUI('synced');
+        render();
+        showDriveMessage('Data restored from Google Drive!', 'success');
+        showToast('Restored from Google Drive!');
+      } catch (err) {
+        updateDriveStatusUI('error');
+        showDriveMessage(err.message || 'Restore failed.', 'error');
+      }
+    }
+
+    function openConfirmModal(title, msg, cb) {
+<!-- ... existing code ... -->
