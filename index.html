@@ -1,179 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simple Khata — Daily Payments &amp; Udhari Ledger</title>
-
-  <!-- PWA Manifest & App Icon (for Add to Home Screen) -->
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f766e" />
-  <link rel="apple-touch-icon" href="icon.svg" />
-
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-          colors: {
-            brand: {
-              50: '#f0fdfa',
-              100: '#ccfbf1',
-              600: '#0d9488',
-              700: '#0f766e',
-              800: '#115e59'
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Google Identity Services (OAuth 2.0 for Google Drive Auto-Sync) -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-
-  <style>
-    body { font-family: 'Inter', system-ui, sans-serif; }
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #fff !important; }
-    }
-    .animate-fade-in { animation: fadeIn 0.15s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    .animate-slide-up { animation: slideUp 0.2s ease-out; }
-    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-  </style>
-</head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased pb-24">
-
-  <!-- TOP HEADER -->
-  <header class="bg-brand-700 text-white sticky top-0 z-30 shadow-md no-print">
-    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <button id="backBtn" onclick="goHome()" class="hidden p-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition shrink-0" aria-label="Back to home">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-        </button>
-        <div class="min-w-0">
-          <h1 id="headerTitle" class="text-lg font-extrabold tracking-tight truncate">Simple Khata</h1>
-          <p id="headerSubtitle" class="text-[11px] text-teal-100 truncate">Daily Payments &amp; Udhari Ledger</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <!-- Drive Sync Status Pill -->
-        <button onclick="openDriveModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold transition">
-          <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>
-          <span id="driveStatusText">Drive Off</span>
-        </button>
-        <!-- Backup Menu Button -->
-        <button onclick="openBackupModal()" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition" title="Backup &amp; Export" aria-label="Backup and Export">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN CONTAINER -->
-  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
-
-    <!-- ==================== -->
-    <!-- HOME DASHBOARD VIEW  -->
-    <!-- ==================== -->
-    <section id="homeView" class="space-y-4">
-      <!-- Split To Receive / To Pay Cards -->
-      <div class="grid grid-cols-2 gap-3">
-        <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">To Receive</p>
-          <p id="totalReceive" class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">₹0</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">You will get</p>
-        </div>
-        <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">To Pay</p>
-          <p id="totalPay" class="text-xl sm:text-2xl font-extrabold text-rose-700 mt-1">₹0</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">You owe others</p>
-        </div>
-      </div>
-
-      <!-- Search + Add Button -->
-      <div class="flex gap-2">
-        <input id="homeSearch" type="text" oninput="renderHome()" placeholder="Search person or account..." class="flex-1 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 shadow-sm" />
-        <button onclick="openAccountModal()" class="px-4 py-2.5 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-sm font-bold shadow-sm transition active:scale-95 shrink-0">+ Add</button>
-      </div>
-
-      <!-- Account Cards List -->
-      <div id="accountsList" class="space-y-2.5"></div>
-
-      <!-- Quick Sample Data Clear -->
-      <div class="text-center pt-2">
-        <button onclick="clearSampleData()" class="text-xs font-semibold text-slate-400 hover:text-rose-600 transition">Clear all data &amp; start fresh</button>
-      </div>
-    </section>
-
-    <!-- ==================== -->
-    <!-- PASSBOOK DETAIL VIEW -->
-    <!-- ==================== -->
-    <section id="detailView" class="hidden space-y-4">
-      <!-- Account Summary Card -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <p id="detailModeLabel" class="text-[11px] font-bold uppercase tracking-wider text-brand-700"></p>
-            <h2 id="detailName" class="text-xl font-extrabold text-slate-900"></h2>
-            <p id="detailMeta" class="text-xs text-slate-500 mt-0.5"></p>
-          </div>
-          <div class="text-right shrink-0">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Balance</p>
-            <p id="detailBalance" class="text-2xl font-extrabold"></p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 no-print">
-          <button onclick="openEntryModal('gave')" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">− You Gave</button>
-          <button onclick="openEntryModal('got')" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">+ You Got</button>
-          <button onclick="settleAccount()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Settle ₹0</button>
-          <button onclick="shareWhatsAppSummary()" class="py-2.5 px-3 rounded-xl bg-green-500 hover:bg-green-600 text-white text-xs font-bold transition">WhatsApp</button>
-        </div>
-      </div>
-
-      <!-- Mode Filter Pills -->
-      <div class="flex items-center justify-between gap-2 flex-wrap no-print">
-        <div class="flex gap-1.5" id="modeFilters">
-          <button onclick="setModeFilter('All')" data-mode="All" class="px-3 py-1.5 rounded-full text-xs font-bold bg-brand-700 text-white">All</button>
-          <button onclick="setModeFilter('Cash')" data-mode="Cash" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700">Cash</button>
-          <button onclick="setModeFilter('UPI')" data-mode="UPI" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700">UPI</button>
-          <button onclick="setModeFilter('Bank')" data-mode="Bank" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700">Bank</button>
-        </div>
-        <button onclick="deleteCurrentAccount()" class="text-xs font-bold text-rose-600 hover:underline">Delete Account</button>
-      </div>
-
-      <!-- Transactions Passbook List -->
-      <div id="transactionsList" class="space-y-2"></div>
-    </section>
-
-  </main>
-
-  <!-- MODAL: ADD ACCOUNT -->
-  <div id="accountModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-slide-up">
-      <div class="px-5 py-4 bg-brand-700 text-white flex items-center justify-between">
-        <h2 class="text-lg font-bold">Add Person / Account</h2>
-        <button onclick="closeAccountModal()" class="p-1.5 rounded-full bg-white/15 hover:bg-white/25">✕</button>
-      </div>
-      <form id="accountForm" class="p-5 space-y-3.5 overflow-y-auto">
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Name</label>
-          <input id="accName" required type="text" placeholder="e.g., Ramesh Driver, Sharma Doodhwala" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-        </div>
+<!-- ... existing code ... -->
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Account Type</label>
-          <select id="accMode" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+          <select id="accMode" onchange="toggleAccountModeFields()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
             <option value="custom_cycle">Custom Cycle Salary (e.g., Driver)</option>
             <option value="daily_unit">Daily / Per-Unit Calendar (e.g., Milk)</option>
             <option value="fixed_monthly">Fixed Monthly (e.g., Paperwala)</option>
@@ -185,310 +13,99 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Monthly / Unit Rate (₹, optional)</label>
+          <label id="accRateLabel" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Monthly / Unit Rate (₹, optional)</label>
           <input id="accRate" type="number" min="0" step="0.01" placeholder="e.g., 13000 or 60" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
+        </div>
+        <div id="accCycleDayWrap" class="hidden">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Cycle Start / Due Day of Month (1–28)</label>
+          <input id="accCycleDay" type="number" min="1" max="28" value="1" placeholder="e.g., 12 for 12th–11th cycle" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
+          <p class="text-[11px] text-slate-500 mt-1">Used to calculate your monthly cycle window &amp; due date reminder.</p>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Phone Number (optional, for WhatsApp)</label>
-          <input id="accPhone" type="tel" placeholder="e.g., 9876543210" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-        </div>
-        <button type="submit" class="w-full py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm shadow-sm">Save Account</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: ADD ENTRY -->
-  <div id="entryModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-slide-up">
-      <div id="entryModalHeader" class="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
-        <h2 id="entryModalTitle" class="text-lg font-bold">You Gave (−)</h2>
-        <button onclick="closeEntryModal()" class="p-1.5 rounded-full bg-white/15 hover:bg-white/25">✕</button>
-      </div>
-      <form id="entryForm" class="p-5 space-y-3.5 overflow-y-auto">
-        <input type="hidden" id="entryType" value="gave" />
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Amount (₹)</label>
-          <input id="entryAmount" required type="number" min="0.01" step="0.01" placeholder="Enter amount" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-lg font-bold focus:outline-none focus:ring-2 focus:ring-brand-600" />
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Date</label>
-            <input id="entryDate" required type="date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Payment Mode</label>
-            <select id="entryMode" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="Bank">Bank</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Note / Details (optional)</label>
-          <input id="entryNote" type="text" placeholder="e.g., Advance, October milk, Paid in full" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-        </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Expected Return Date (optional)</label>
-          <input id="entryDueDate" type="date" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-        </div>
-        <button id="entrySubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm">Save Entry</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: BACKUP & EXPORT -->
-  <div id="backupModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
-      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <h2 class="text-lg font-bold">Backup &amp; Export</h2>
-        <button onclick="closeBackupModal()" class="p-1.5 rounded-full bg-white/15 hover:bg-white/25">✕</button>
-      </div>
-      <div class="p-5 space-y-2.5">
-        <button onclick="exportCSV()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Export CSV (Excel / Google Sheets)</button>
-        <button onclick="downloadJSON()" class="w-full py-3 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm">Download JSON Backup</button>
-        <label class="block w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm text-center cursor-pointer">
-          Restore JSON Backup
-          <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
-        </label>
-        <button onclick="window.print()" class="w-full py-3 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold text-sm">Print / Save PDF</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: GOOGLE DRIVE AUTO-SYNC -->
-  <div id="driveModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-slide-up">
-      <div class="px-5 py-4 bg-brand-800 text-white flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold">Google Drive Auto-Sync</h2>
-          <p class="text-xs text-teal-100">Private backup to your own Google Drive</p>
-        </div>
-        <button onclick="closeDriveModal()" class="p-2 rounded-full bg-white/15 hover:bg-white/25 transition" aria-label="Close Drive Sync modal">✕</button>
-      </div>
-      <div class="p-5 space-y-4 overflow-y-auto text-sm text-slate-700">
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sync Status</p>
-            <p id="driveModalStatus" class="text-sm font-extrabold text-slate-900 mt-0.5">Not Connected</p>
-            <p id="driveLastSyncedText" class="text-[11px] text-slate-500 mt-0.5">Last synced: Never</p>
-          </div>
-          <span id="driveModalBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700 shrink-0">Drive Off</span>
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="driveClientIdInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Google OAuth Client ID</label>
-          <div class="flex gap-2">
-            <input type="text" id="driveClientIdInput" placeholder="123456-abc.apps.googleusercontent.com" class="flex-1 px-3 py-2.5 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white" />
-            <button type="button" onclick="saveDriveClientId()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0">Save</button>
-          </div>
-          <p class="text-[11px] text-slate-500">Saved only in your browser. Uses <code class="bg-slate-100 px-1 rounded text-[10px]">drive.file</code> scope (only accesses <strong>simple_khata_backup.json</strong>).</p>
-        </div>
-
-        <details class="bg-teal-50/70 rounded-xl border border-teal-100 overflow-hidden">
-          <summary class="px-3.5 py-2.5 text-xs font-bold text-teal-950 cursor-pointer select-none flex items-center justify-between">
-            <span>How to get a free Client ID (one-time setup)</span>
-            <span class="text-teal-700 text-[10px]">▼</span>
-          </summary>
-          <ol class="px-4 pb-3.5 pt-1 text-xs text-teal-900 space-y-1.5 list-decimal list-inside leading-relaxed">
-            <li>Open <strong>console.cloud.google.com</strong> and create a project.</li>
-            <li>Go to <strong>APIs &amp; Services → Library</strong> and enable <strong>Google Drive API</strong>.</li>
-            <li>Go to <strong>OAuth consent screen</strong>, choose <strong>External</strong>, fill app name &amp; email.</li>
-            <li>Go to <strong>Credentials → Create Credentials → OAuth client ID</strong> (Web application).</li>
-            <li>Add your site URL under <strong>Authorized JavaScript origins</strong>:
-              <div class="mt-1 p-1.5 bg-white rounded border border-teal-200 font-mono text-[10px] break-all" id="driveOriginHint"></div>
-            </li>
-            <li>Copy the <strong>Client ID</strong>, paste it above, and tap <strong>Save</strong>.</li>
-          </ol>
-        </details>
-
-        <div id="driveMessageBox" class="hidden p-3 rounded-xl text-xs font-semibold border"></div>
-
-        <div class="flex gap-2">
-          <button type="button" id="driveConnectBtn" onclick="connectGoogleDrive()" class="flex-1 py-3 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm shadow-sm transition">Connect Google Drive</button>
-          <button type="button" id="driveDisconnectBtn" onclick="disconnectGoogleDrive()" class="hidden flex-1 py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition">Disconnect</button>
-        </div>
-
-        <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
-          <div>
-            <p class="text-sm font-bold text-slate-900">Auto-Sync on every change</p>
-            <p class="text-[11px] text-slate-500">Automatically saves 2 seconds after any edit.</p>
-          </div>
-          <input type="checkbox" id="driveAutoSyncToggle" onchange="toggleDriveAutoSync(this.checked)" class="w-5 h-5 accent-teal-700 rounded" />
-        </label>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <button type="button" id="driveSyncNowBtn" onclick="syncToGoogleDrive(true)" class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition">Sync Now (Save)</button>
-          <button type="button" id="driveRestoreBtn" onclick="restoreFromGoogleDrive()" class="py-3 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition">Restore from Drive</button>
+<!-- ... existing code ... -->
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 no-print">
+          <button onclick="openEntryModal('gave')" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">− You Gave</button>
+          <button onclick="openEntryModal('got')" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">+ You Got</button>
+          <button onclick="settleAccount()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Settle ₹0</button>
+          <button onclick="shareWhatsAppSummary()" class="py-2.5 px-3 rounded-xl bg-green-500 hover:bg-green-600 text-white text-xs font-bold transition">WhatsApp</button>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- TOAST -->
-  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg"></div>
+      <!-- Smart Monthly / Per-Unit Action Panel (shown when rate is set) -->
+      <div id="detailSmartPanel" class="hidden bg-teal-50 border border-teal-200 rounded-2xl p-4 space-y-2.5 no-print"></div>
 
-  <!-- APP SCRIPT -->
-  <script>
-    const STORAGE_KEY = 'simple_khata_v1';
-    const MODE_LABELS = {
-      custom_cycle: 'Custom Cycle Salary',
-      daily_unit: 'Daily / Per-Unit',
-      fixed_monthly: 'Fixed Monthly',
-      fixed_leaves: 'Fixed Monthly + Leaves',
-      piece_rate: 'Per-Visit / Piece-Rate',
-      advance_emi: 'Advance / Loan EMI',
-      kirana_udhar: 'Kirana Udhar Khata',
-      general_khata: 'General Khata'
-    };
+      <!-- Mode Filter Pills -->
+<!-- ... existing code ... -->
+    const MONTHLY_MODES = ['custom_cycle', 'fixed_monthly', 'fixed_leaves', 'advance_emi'];
+    const UNIT_MODES = ['daily_unit', 'piece_rate'];
 
-    const DRIVE_CLIENT_ID_KEY = 'simple_khata_drive_client_id';
-    const DRIVE_AUTO_SYNC_KEY = 'simple_khata_drive_auto_sync';
-    const DRIVE_LAST_SYNC_KEY = 'simple_khata_drive_last_sync';
-    const DRIVE_BACKUP_FILENAME = 'simple_khata_backup.json';
-    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-
-    let state = { accounts: [], transactions: [] };
-    let currentAccountId = null;
-    let currentModeFilter = 'All';
-    let driveTokenClient = null;
-    let driveAccessToken = null;
-    let driveFileId = null;
-    let driveAutoSyncEnabled = localStorage.getItem(DRIVE_AUTO_SYNC_KEY) === 'true';
-    let driveSyncTimer = null;
-    let driveState = 'off';
-
-    function formatINR(n) {
-      return '₹' + Math.abs(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    function toggleAccountModeFields() {
+      const mode = document.getElementById('accMode').value;
+      const isMonthly = MONTHLY_MODES.includes(mode);
+      const isUnit = UNIT_MODES.includes(mode);
+      document.getElementById('accCycleDayWrap').classList.toggle('hidden', !isMonthly);
+      const rateLabel = document.getElementById('accRateLabel');
+      if (mode === 'advance_emi') rateLabel.textContent = 'Monthly EMI Amount (₹)';
+      else if (isMonthly) rateLabel.textContent = 'Monthly Salary / Fee (₹)';
+      else if (isUnit) rateLabel.textContent = 'Rate per Unit / Visit (₹)';
+      else rateLabel.textContent = 'Monthly / Unit Rate (₹, optional)';
     }
 
-    function todayISO() {
-      return new Date().toISOString().split('T')[0];
-    }
-
-    function uid() {
-      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
-            state = parsed;
-            return;
-          }
-        }
-      } catch {}
-      // Starter sample data
-      const d = todayISO();
-      state = {
-        accounts: [
-          { id: 'acc_1', name: 'Ramesh Driver', mode: 'custom_cycle', rate: 13000, phone: '' },
-          { id: 'acc_2', name: 'Sharma Doodhwala', mode: 'daily_unit', rate: 60, phone: '' }
-        ],
-        transactions: [
-          { id: 'tx_1', accountId: 'acc_1', type: 'gave', amount: 5000, date: d, payMode: 'UPI', note: 'Mid-month advance', dueDate: '' },
-          { id: 'tx_2', accountId: 'acc_2', type: 'got', amount: 1800, date: d, payMode: 'Cash', note: 'Monthly milk bill', dueDate: '' }
-        ]
+    function getCycleRange(cycleDay) {
+      const d = Math.min(28, Math.max(1, Number(cycleDay) || 1));
+      const now = new Date();
+      let start = new Date(now.getFullYear(), now.getMonth(), d);
+      if (now.getDate() < d) start = new Date(now.getFullYear(), now.getMonth() - 1, d);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, d - 1);
+      const fmt = dt => dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      return {
+        label: `${fmt(start)} – ${fmt(end)}`,
+        startISO: start.toISOString().split('T')[0],
+        endISO: end.toISOString().split('T')[0],
+        dueDay: d
       };
+    }
+
+    function addMonthlyBillEntry() {
+      const acc = state.accounts.find(a => a.id === currentAccountId);
+      if (!acc || !acc.rate) return;
+      const cycle = getCycleRange(acc.cycleDay);
+      state.transactions.unshift({
+        id: uid(),
+        accountId: acc.id,
+        type: 'got',
+        amount: Number(acc.rate),
+        date: todayISO(),
+        payMode: 'Cash',
+        note: `${MODE_LABELS[acc.mode] || 'Monthly'} (${cycle.label})`,
+        dueDate: cycle.endISO
+      });
       persist();
-    }
-
-    function persist() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-      catch { showToast('Storage almost full — export a backup!'); }
-      scheduleDriveAutoSync();
-    }
-
-    function getAccountBalance(accountId) {
-      return state.transactions
-        .filter(t => t.accountId === accountId)
-        .reduce((sum, t) => sum + (t.type === 'gave' ? Number(t.amount) : -Number(t.amount)), 0);
-    }
-
-    function render() {
-      if (currentAccountId) {
-        document.getElementById('homeView').classList.add('hidden');
-        document.getElementById('detailView').classList.remove('hidden');
-        document.getElementById('backBtn').classList.remove('hidden');
-        renderDetail();
-      } else {
-        document.getElementById('homeView').classList.remove('hidden');
-        document.getElementById('detailView').classList.add('hidden');
-        document.getElementById('backBtn').classList.add('hidden');
-        document.getElementById('headerTitle').textContent = 'Simple Khata';
-        document.getElementById('headerSubtitle').textContent = 'Daily Payments & Udhari Ledger';
-        renderHome();
-      }
-    }
-
-    function renderHome() {
-      let receive = 0, pay = 0;
-      state.accounts.forEach(a => {
-        const b = getAccountBalance(a.id);
-        if (b > 0) receive += b;
-        else if (b < 0) pay += Math.abs(b);
-      });
-      document.getElementById('totalReceive').textContent = formatINR(receive);
-      document.getElementById('totalPay').textContent = formatINR(pay);
-
-      const q = (document.getElementById('homeSearch').value || '').trim().toLowerCase();
-      const filtered = state.accounts.filter(a => a.name.toLowerCase().includes(q) || (MODE_LABELS[a.mode] || '').toLowerCase().includes(q));
-      const container = document.getElementById('accountsList');
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 text-sm text-slate-500">No accounts yet. Tap <strong>+ Add</strong> to create one.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(a => {
-        const bal = getAccountBalance(a.id);
-        const balClass = bal > 0 ? 'text-emerald-700' : bal < 0 ? 'text-rose-700' : 'text-slate-500';
-        const balLabel = bal > 0 ? 'You will get' : bal < 0 ? 'You will give' : 'Settled';
-        return `
-          <button onclick="openAccount('${a.id}')" class="w-full text-left bg-white hover:bg-slate-50 rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between gap-3 transition">
-            <div class="min-w-0">
-              <p class="font-bold text-slate-900 truncate">${escapeHtml(a.name)}</p>
-              <p class="text-[11px] font-semibold text-slate-500 mt-0.5">${escapeHtml(MODE_LABELS[a.mode] || a.mode)}${a.rate ? ` • ₹${a.rate}` : ''}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <p class="font-extrabold ${balClass}">${formatINR(bal)}</p>
-              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${balLabel}</p>
-            </div>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function openAccount(id) {
-      currentAccountId = id;
-      currentModeFilter = 'All';
       render();
+      showToast(`Added ${formatINR(acc.rate)} monthly bill!`);
     }
 
-    function goHome() {
-      currentAccountId = null;
-      render();
-    }
-
-    function setModeFilter(mode) {
-      currentModeFilter = mode;
-      document.querySelectorAll('#modeFilters button').forEach(btn => {
-        const active = btn.dataset.mode === mode;
-        btn.className = active
-          ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-brand-700 text-white'
-          : 'px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700';
+    function addUnitQtyEntry() {
+      const acc = state.accounts.find(a => a.id === currentAccountId);
+      if (!acc || !acc.rate) return;
+      const qtyInput = document.getElementById('unitQtyInput');
+      const qty = Number(qtyInput ? qtyInput.value : 0);
+      if (!qty || qty <= 0) return showToast('Enter a valid quantity');
+      const amount = Math.round(qty * Number(acc.rate) * 100) / 100;
+      state.transactions.unshift({
+        id: uid(),
+        accountId: acc.id,
+        type: 'got',
+        amount,
+        date: todayISO(),
+        payMode: 'Cash',
+        note: `${qty} × ₹${acc.rate}`,
+        dueDate: ''
       });
-      renderDetail();
+      persist();
+      render();
+      showToast(`Added ${qty} × ₹${acc.rate} = ${formatINR(amount)}`);
     }
 
     function renderDetail() {
@@ -499,55 +116,71 @@
       document.getElementById('headerSubtitle').textContent = MODE_LABELS[acc.mode] || acc.mode;
       document.getElementById('detailModeLabel').textContent = MODE_LABELS[acc.mode] || acc.mode;
       document.getElementById('detailName').textContent = acc.name;
-      document.getElementById('detailMeta').textContent = [acc.rate ? `Rate: ₹${acc.rate}` : '', acc.phone ? `Phone: ${acc.phone}` : ''].filter(Boolean).join(' • ');
+      const cycleInfo = MONTHLY_MODES.includes(acc.mode) && acc.cycleDay ? `Cycle: ${getCycleRange(acc.cycleDay).label}` : '';
+      document.getElementById('detailMeta').textContent = [acc.rate ? `Rate: ₹${acc.rate}` : '', cycleInfo, acc.phone ? `Phone: ${acc.phone}` : ''].filter(Boolean).join(' • ');
       const balEl = document.getElementById('detailBalance');
       balEl.textContent = formatINR(bal);
       balEl.className = `text-2xl font-extrabold ${bal > 0 ? 'text-emerald-700' : bal < 0 ? 'text-rose-700' : 'text-slate-600'}`;
 
-      const txs = state.transactions
-        .filter(t => t.accountId === acc.id && (currentModeFilter === 'All' || t.payMode === currentModeFilter))
-        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-      const list = document.getElementById('transactionsList');
-      if (txs.length === 0) {
-        list.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300 text-xs text-slate-500">No entries yet. Use <strong>You Gave</strong> or <strong>You Got</strong> above.</div>`;
-        return;
-      }
-
-      list.innerHTML = txs.map(t => {
-        const isGave = t.type === 'gave';
-        return `
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isGave ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${isGave ? 'GAVE' : 'GOT'}</span>
-                <span class="text-xs font-bold text-slate-700">${escapeHtml(t.date)}</span>
-                <span class="text-[10px] font-bold text-slate-400">${escapeHtml(t.payMode || 'Cash')}</span>
-              </div>
-              <p class="text-xs text-slate-600 mt-1 truncate">${escapeHtml(t.note || '—')}${t.dueDate ? ` • Due: ${escapeHtml(t.dueDate)}` : ''}</p>
+      // Smart Monthly / Per-Unit Panel
+      const panel = document.getElementById('detailSmartPanel');
+      if (MONTHLY_MODES.includes(acc.mode) && Number(acc.rate) > 0) {
+        const cycle = getCycleRange(acc.cycleDay);
+        const paidThisCycle = state.transactions
+          .filter(t => t.accountId === acc.id && t.type === 'gave' && t.date >= cycle.startISO && t.date <= cycle.endISO)
+          .reduce((s, t) => s + Number(t.amount), 0);
+        const pct = Math.min(100, Math.round((paidThisCycle / Number(acc.rate)) * 100));
+        panel.classList.remove('hidden');
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-teal-800">Cycle: ${escapeHtml(cycle.label)}</p>
+              <p class="text-xs text-teal-900 mt-0.5">Paid this cycle: <strong>${formatINR(paidThisCycle)}</strong> / ${formatINR(acc.rate)} (${pct}%)</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="font-extrabold ${isGave ? 'text-rose-700' : 'text-emerald-700'}">${isGave ? '−' : '+'}${formatINR(t.amount)}</span>
-              <button onclick="deleteTransaction('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 no-print" title="Delete entry">✕</button>
+            <button onclick="addMonthlyBillEntry()" class="px-3 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm shrink-0">+ Add Month Bill</button>
+          </div>
+          <div class="w-full h-2 bg-teal-100 rounded-full overflow-hidden">
+            <div class="h-full bg-brand-700 rounded-full transition-all" style="width:${pct}%"></div>
+          </div>
+        `;
+      } else if (UNIT_MODES.includes(acc.mode) && Number(acc.rate) > 0) {
+        panel.classList.remove('hidden');
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-teal-800">Quick Qty Entry</p>
+              <p class="text-xs text-teal-900">Rate: <strong>₹${acc.rate}</strong> per unit / visit</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="unitQtyInput" type="number" min="0.5" step="0.5" value="1" class="w-20 px-2.5 py-1.5 bg-white border border-teal-300 rounded-xl text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-brand-600" />
+              <button onclick="addUnitQtyEntry()" class="px-3 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm shrink-0">+ Add Qty</button>
             </div>
           </div>
         `;
-      }).join('');
-    }
+      } else {
+        panel.classList.add('hidden');
+        panel.innerHTML = '';
+      }
 
+      const txs = state.transactions
+<!-- ... existing code ... -->
     function openAccountModal() {
       document.getElementById('accountForm').reset();
+      document.getElementById('accCycleDay').value = '1';
+      toggleAccountModeFields();
       document.getElementById('accountModal').classList.remove('hidden');
     }
     function closeAccountModal() { document.getElementById('accountModal').classList.add('hidden'); }
 
     function handleAccountSubmit(e) {
       e.preventDefault();
+      const mode = document.getElementById('accMode').value;
       const acc = {
         id: uid(),
         name: document.getElementById('accName').value.trim(),
-        mode: document.getElementById('accMode').value,
+        mode,
         rate: Number(document.getElementById('accRate').value) || 0,
+        cycleDay: MONTHLY_MODES.includes(mode) ? (Math.min(28, Math.max(1, Number(document.getElementById('accCycleDay').value) || 1))) : 1,
         phone: document.getElementById('accPhone').value.trim()
       };
       state.accounts.unshift(acc);
@@ -556,341 +189,4 @@
       render();
       showToast('Account added!');
     }
-
-    function deleteCurrentAccount() {
-      state.accounts = state.accounts.filter(a => a.id !== currentAccountId);
-      state.transactions = state.transactions.filter(t => t.accountId !== currentAccountId);
-      currentAccountId = null;
-      persist();
-      render();
-      showToast('Account deleted');
-    }
-
-    function openEntryModal(type) {
-      document.getElementById('entryForm').reset();
-      document.getElementById('entryType').value = type;
-      document.getElementById('entryDate').value = todayISO();
-      const isGave = type === 'gave';
-      document.getElementById('entryModalHeader').className = `px-5 py-4 text-white flex items-center justify-between ${isGave ? 'bg-rose-600' : 'bg-emerald-600'}`;
-      document.getElementById('entryModalTitle').textContent = isGave ? 'You Gave (−)' : 'You Got (+)';
-      document.getElementById('entrySubmitBtn').className = `w-full py-3 rounded-xl text-white font-bold text-sm shadow-sm ${isGave ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`;
-      document.getElementById('entryModal').classList.remove('hidden');
-    }
-    function closeEntryModal() { document.getElementById('entryModal').classList.add('hidden'); }
-
-    function handleEntrySubmit(e) {
-      e.preventDefault();
-      const tx = {
-        id: uid(),
-        accountId: currentAccountId,
-        type: document.getElementById('entryType').value,
-        amount: Number(document.getElementById('entryAmount').value),
-        date: document.getElementById('entryDate').value,
-        payMode: document.getElementById('entryMode').value,
-        note: document.getElementById('entryNote').value.trim(),
-        dueDate: document.getElementById('entryDueDate').value
-      };
-      state.transactions.unshift(tx);
-      persist();
-      closeEntryModal();
-      render();
-      showToast('Entry saved!');
-    }
-
-    function deleteTransaction(id) {
-      state.transactions = state.transactions.filter(t => t.id !== id);
-      persist();
-      render();
-      showToast('Entry deleted');
-    }
-
-    function settleAccount() {
-      const bal = getAccountBalance(currentAccountId);
-      if (bal === 0) return showToast('Already settled at ₹0!');
-      state.transactions.unshift({
-        id: uid(),
-        accountId: currentAccountId,
-        type: bal > 0 ? 'got' : 'gave',
-        amount: Math.abs(bal),
-        date: todayISO(),
-        payMode: 'Cash',
-        note: 'Settled to ₹0',
-        dueDate: ''
-      });
-      persist();
-      render();
-      showToast('Account settled to ₹0!');
-    }
-
-    function shareWhatsAppSummary() {
-      const acc = state.accounts.find(a => a.id === currentAccountId);
-      if (!acc) return;
-      const bal = getAccountBalance(acc.id);
-      const status = bal > 0 ? `Pending to receive: ${formatINR(bal)}` : bal < 0 ? `Pending to pay: ${formatINR(bal)}` : 'All settled (₹0)';
-      const msg = encodeURIComponent(`Simple Khata Summary\nName: ${acc.name}\n${status}\nDate: ${todayISO()}`);
-      const phone = (acc.phone || '').replace(/\D/g, '');
-      window.open(phone ? `https://wa.me/91${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
-    }
-
-    function clearSampleData() {
-      state = { accounts: [], transactions: [] };
-      currentAccountId = null;
-      persist();
-      render();
-      showToast('All data cleared');
-    }
-
-    // BACKUP & EXPORT
-    function openBackupModal() { document.getElementById('backupModal').classList.remove('hidden'); }
-    function closeBackupModal() { document.getElementById('backupModal').classList.add('hidden'); }
-
-    function exportCSV() {
-      const rows = [['Account', 'Type', 'Amount', 'Date', 'Payment Mode', 'Note', 'Due Date']];
-      state.transactions.forEach(t => {
-        const acc = state.accounts.find(a => a.id === t.accountId);
-        rows.push([acc ? acc.name : '', t.type, t.amount, t.date, t.payMode || 'Cash', (t.note || '').replace(/,/g, ' '), t.dueDate || '']);
-      });
-      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'simple_khata_export.csv';
-      a.click();
-      showToast('CSV exported!');
-    }
-
-    function downloadJSON() {
-      const blob = new Blob([JSON.stringify({ app: 'Simple Khata', version: 1, ...state }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'simple_khata_backup.json';
-      a.click();
-      showToast('JSON backup downloaded!');
-    }
-
-    function handleFileImport(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const p = JSON.parse(reader.result);
-          if (!Array.isArray(p.accounts) || !Array.isArray(p.transactions)) throw new Error();
-          state = { accounts: p.accounts, transactions: p.transactions };
-          currentAccountId = null;
-          persist();
-          closeBackupModal();
-          render();
-          showToast('Backup restored!');
-        } catch {
-          showToast('Invalid JSON backup file');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    // GOOGLE DRIVE AUTO-SYNC
-    function initDriveUI() {
-      const savedClientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || '';
-      const clientInput = document.getElementById('driveClientIdInput');
-      if (clientInput) clientInput.value = savedClientId;
-      const toggle = document.getElementById('driveAutoSyncToggle');
-      if (toggle) toggle.checked = driveAutoSyncEnabled;
-      const originHint = document.getElementById('driveOriginHint');
-      if (originHint) {
-        const origin = window.location.origin;
-        originHint.textContent = (origin && origin !== 'null') ? origin : 'https://your-site-url.com';
-      }
-      updateDriveStatusUI('off');
-    }
-
-    function openDriveModal() {
-      initDriveUI();
-      const lastSync = localStorage.getItem(DRIVE_LAST_SYNC_KEY);
-      document.getElementById('driveLastSyncedText').textContent = lastSync
-        ? `Last synced: ${new Date(lastSync).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
-        : 'Last synced: Never';
-      updateDriveStatusUI(driveState);
-      document.getElementById('driveModal').classList.remove('hidden');
-    }
-    function closeDriveModal() { document.getElementById('driveModal').classList.add('hidden'); }
-
-    function showDriveMessage(msg, type = 'info') {
-      const box = document.getElementById('driveMessageBox');
-      if (!msg) { box.classList.add('hidden'); return; }
-      const styles = {
-        info: 'bg-sky-50 text-sky-900 border-sky-200',
-        success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
-        error: 'bg-rose-50 text-rose-900 border-rose-200',
-        warn: 'bg-amber-50 text-amber-900 border-amber-200'
-      };
-      box.className = `p-3 rounded-xl text-xs font-semibold border ${styles[type] || styles.info}`;
-      box.textContent = msg;
-      box.classList.remove('hidden');
-    }
-
-    function updateDriveStatusUI(newState) {
-      driveState = newState;
-      const map = {
-        off: { dot: 'bg-slate-300', label: 'Drive Off', modal: 'Not Connected', badge: 'bg-slate-200 text-slate-700' },
-        connected: { dot: 'bg-emerald-400', label: 'Connected', modal: 'Connected to Drive', badge: 'bg-emerald-100 text-emerald-800' },
-        syncing: { dot: 'bg-amber-400 animate-pulse', label: 'Syncing...', modal: 'Syncing...', badge: 'bg-amber-100 text-amber-800' },
-        synced: { dot: 'bg-emerald-400', label: 'Synced', modal: 'All changes synced', badge: 'bg-emerald-100 text-emerald-800' },
-        error: { dot: 'bg-rose-400', label: 'Sync Error', modal: 'Sync Error', badge: 'bg-rose-100 text-rose-800' }
-      };
-      const cfg = map[newState] || map.off;
-      document.getElementById('driveStatusDot').className = `w-2 h-2 rounded-full shrink-0 ${cfg.dot}`;
-      document.getElementById('driveStatusText').textContent = cfg.label;
-      document.getElementById('driveModalStatus').textContent = cfg.modal;
-      const badge = document.getElementById('driveModalBadge');
-      badge.textContent = cfg.label;
-      badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${cfg.badge}`;
-      const isConnected = !!driveAccessToken;
-      document.getElementById('driveConnectBtn').classList.toggle('hidden', isConnected);
-      document.getElementById('driveDisconnectBtn').classList.toggle('hidden', !isConnected);
-      document.getElementById('driveSyncNowBtn').disabled = !isConnected;
-      document.getElementById('driveRestoreBtn').disabled = !isConnected;
-    }
-
-    function saveDriveClientId() {
-      const val = document.getElementById('driveClientIdInput').value.trim();
-      localStorage.setItem(DRIVE_CLIENT_ID_KEY, val);
-      driveTokenClient = null;
-      showDriveMessage(val ? 'Client ID saved. Tap "Connect Google Drive" to sign in.' : 'Client ID cleared.', val ? 'success' : 'info');
-    }
-
-    function toggleDriveAutoSync(enabled) {
-      driveAutoSyncEnabled = !!enabled;
-      localStorage.setItem(DRIVE_AUTO_SYNC_KEY, String(driveAutoSyncEnabled));
-      showToast(driveAutoSyncEnabled ? 'Auto-Sync enabled' : 'Auto-Sync paused');
-    }
-
-    function connectGoogleDrive() {
-      const clientId = localStorage.getItem(DRIVE_CLIENT_ID_KEY) || document.getElementById('driveClientIdInput').value.trim();
-      if (!clientId) {
-        showDriveMessage('Paste your Google OAuth Client ID above first (see the setup guide). Your data still saves safely in this browser.', 'warn');
-        return;
-      }
-      localStorage.setItem(DRIVE_CLIENT_ID_KEY, clientId);
-      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-        showDriveMessage('Google Sign-In script is still loading. Check your internet and try again.', 'error');
-        return;
-      }
-      driveTokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: DRIVE_SCOPE,
-        callback: (resp) => {
-          if (resp && resp.error) {
-            updateDriveStatusUI('error');
-            showDriveMessage(`Sign-in failed: ${resp.error}`, 'error');
-            return;
-          }
-          driveAccessToken = resp.access_token;
-          updateDriveStatusUI('connected');
-          showDriveMessage('Google Drive connected!', 'success');
-        }
-      });
-      driveTokenClient.requestAccessToken({ prompt: 'consent' });
-    }
-
-    function disconnectGoogleDrive() {
-      driveAccessToken = null;
-      driveFileId = null;
-      clearTimeout(driveSyncTimer);
-      updateDriveStatusUI('off');
-      showDriveMessage('Disconnected from Google Drive. Local data is safe.', 'info');
-    }
-
-    function scheduleDriveAutoSync() {
-      if (!driveAutoSyncEnabled || !driveAccessToken) return;
-      clearTimeout(driveSyncTimer);
-      updateDriveStatusUI('syncing');
-      driveSyncTimer = setTimeout(() => syncToGoogleDrive(false), 2000);
-    }
-
-    async function findDriveBackupFile() {
-      if (driveFileId) return driveFileId;
-      const q = encodeURIComponent(`name = '${DRIVE_BACKUP_FILENAME}' and trashed = false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
-        headers: { Authorization: `Bearer ${driveAccessToken}` }
-      });
-      if (!res.ok) throw new Error(`Drive search failed (${res.status})`);
-      const data = await res.json();
-      if (data.files && data.files.length > 0) {
-        driveFileId = data.files[0].id;
-        return driveFileId;
-      }
-      return null;
-    }
-
-    async function syncToGoogleDrive(isManual = false) {
-      if (!driveAccessToken) return;
-      updateDriveStatusUI('syncing');
-      try {
-        const payload = JSON.stringify({ app: 'Simple Khata', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2);
-        const existingId = await findDriveBackupFile();
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_BACKUP_FILENAME, mimeType: 'application/json' })], { type: 'application/json' }));
-        form.append('file', new Blob([payload], { type: 'application/json' }));
-        const url = existingId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
-          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-        const res = await fetch(url, { method: existingId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${driveAccessToken}` }, body: form });
-        if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-        const saved = await res.json();
-        driveFileId = saved.id || existingId;
-        localStorage.setItem(DRIVE_LAST_SYNC_KEY, new Date().toISOString());
-        updateDriveStatusUI('synced');
-        if (isManual) showDriveMessage('Saved to Google Drive!', 'success');
-      } catch (err) {
-        updateDriveStatusUI('error');
-        if (isManual) showDriveMessage(err.message || 'Sync failed.', 'error');
-      }
-    }
-
-    async function restoreFromGoogleDrive() {
-      if (!driveAccessToken) return;
-      updateDriveStatusUI('syncing');
-      try {
-        const existingId = await findDriveBackupFile();
-        if (!existingId) {
-          updateDriveStatusUI('connected');
-          showDriveMessage('No backup file found in Drive yet.', 'warn');
-          return;
-        }
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existingId}?alt=media`, {
-          headers: { Authorization: `Bearer ${driveAccessToken}` }
-        });
-        if (!res.ok) throw new Error(`Download failed (${res.status})`);
-        const p = await res.json();
-        if (!Array.isArray(p.accounts) || !Array.isArray(p.transactions)) throw new Error('Invalid backup format.');
-        state = { accounts: p.accounts, transactions: p.transactions };
-        currentAccountId = null;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        updateDriveStatusUI('synced');
-        render();
-        showDriveMessage('Data restored from Google Drive!', 'success');
-      } catch (err) {
-        updateDriveStatusUI('error');
-        showDriveMessage(err.message || 'Restore failed.', 'error');
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-
-    document.getElementById('accountForm').addEventListener('submit', handleAccountSubmit);
-    document.getElementById('entryForm').addEventListener('submit', handleEntrySubmit);
-    document.getElementById('importFileInput').addEventListener('change', handleFileImport);
-    ['accountModal', 'entryModal', 'backupModal', 'driveModal'].forEach(id => {
-      document.getElementById(id).addEventListener('click', e => {
-        if (e.target.id === id) e.target.classList.add('hidden');
-      });
-    });
-
-    loadState();
-    initDriveUI();
-    render();
-  </script>
-</body>
-</html>
+<!-- ... existing code ... -->
